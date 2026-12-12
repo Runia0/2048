@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>2048 — Runia0</title>
+  <meta name="description" content="Klasik 2048 bulmaca oyunu. Kareleri kaydır, aynı sayıları birleştir, 2048'e ulaş.">
+  <meta name="theme-color" content="#14110f">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="top">
+      <h1 class="logo">2048</h1>
+      <div class="scores">
+        <div class="score-box">
+          <span class="label">SKOR</span>
+          <span id="score" class="value">0</span>
+          <span id="score-add" class="score-add"></span>
+        </div>
+        <div class="score-box">
+          <span class="label">EN İYİ</span>
+          <span id="best" class="value">0</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="bar">
+      <p class="hint">Aynı sayıları birleştir, <strong>2048</strong>'e ulaş!</p>
+      <div class="buttons">
+        <button id="undo" class="btn ghost" title="Geri al (U / Ctrl+Z)">↶ Geri</button>
+        <button id="new" class="btn" title="Yeni oyun">Yeni Oyun</button>
+      </div>
+    </div>
+
+    <div class="board" id="board">
+      <div class="grid" id="grid"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="overlay" id="overlay" hidden>
+        <p class="overlay-title" id="overlay-title"></p>
+        <div class="overlay-buttons">
+          <button id="continue" class="btn ghost">Devam Et</button>
+          <button id="retry" class="btn">Yeni Oyun</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="help">Klavye: ok tuşları veya WASD · Mobil: kaydır · Geri al: U</p>
+    <footer>Made by <a href="https://github.com/Runia0" target="_blank" rel="noopener">Runia0</a></footer>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
