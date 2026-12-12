@@ -1,15 +1,25 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="tr" manifest="offline.appcache">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>2048 — Runia0</title>
   <meta name="description" content="Klasik 2048 bulmaca oyunu. Kareleri kaydır, aynı sayıları birleştir, 2048'e ulaş.">
   <meta name="theme-color" content="#14110f">
+
+  <!-- iPhone ana ekran uygulaması -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="2048">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="app">
+  <main class="app" id="app">
     <header class="top">
       <h1 class="logo">2048</h1>
       <div class="scores">
@@ -36,7 +46,7 @@
     <div class="board" id="board">
       <div class="grid" id="grid"></div>
       <div class="tiles" id="tiles"></div>
-      <div class="overlay" id="overlay" hidden>
+      <div class="overlay" id="overlay" style="display:none">
         <p class="overlay-title" id="overlay-title"></p>
         <div class="overlay-buttons">
           <button id="continue" class="btn ghost">Devam Et</button>

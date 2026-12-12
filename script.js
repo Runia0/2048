@@ -1,58 +1,124 @@
-(() => {
+/*
+ * 2048 — Runia0
+ * ES5 ile yazıldı: iOS 9 (iPhone 4S) dahil eski tarayıcılarda da çalışır.
+ */
+(function () {
   'use strict';
 
-  const SIZE = 4;
-  const STATE_KEY = 'runia0-2048-state';
-  const BEST_KEY = 'runia0-2048-best';
-  const MAX_UNDO = 20;
+  var SIZE = 4;
+  var STATE_KEY = 'runia0-2048-state';
+  var BEST_KEY = 'runia0-2048-best';
+  var MAX_UNDO = 20;
 
-  const $ = (id) => document.getElementById(id);
-  const gridEl = $('grid');
-  const tilesEl = $('tiles');
-  const boardEl = $('board');
-  const scoreEl = $('score');
-  const bestEl = $('best');
-  const addEl = $('score-add');
-  const overlay = $('overlay');
-  const overlayTitle = $('overlay-title');
-  const continueBtn = $('continue');
-  const undoBtn = $('undo');
+  function $(id) { return document.getElementById(id); }
+  var appEl = $('app');
+  var gridEl = $('grid');
+  var tilesEl = $('tiles');
+  var boardEl = $('board');
+  var scoreEl = $('score');
+  var bestEl = $('best');
+  var addEl = $('score-add');
+  var overlay = $('overlay');
+  var overlayTitle = $('overlay-title');
+  var continueBtn = $('continue');
+  var undoBtn = $('undo');
 
-  let grid, score, won, over, keepPlaying, history;
-  let best = 0;
-  let nextId = 1;
-  const els = new Map(); // tile id -> DOM element
+  var grid, score, won, over, keepPlaying, history;
+  var best = 0;
+  var nextId = 1;
+  var els = {};          // tile id -> DOM element
+  var geo = { gap: 8, cell: 60 };
 
-  // localStorage bazı ortamlarda kapalı olabilir; hata vermesin
-  const store = {
-    get(k) { try { return localStorage.getItem(k); } catch { return null; } },
-    set(k, v) { try { localStorage.setItem(k, v); } catch { /* yoksay */ } },
+  // localStorage bazı ortamlarda (ör. gizli sekme) kapalı olabilir
+  var store = {
+    get: function (k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* yoksay */ } }
   };
 
-  // Arka plandaki boş hücreler
-  for (let i = 0; i < SIZE * SIZE; i++) gridEl.appendChild(document.createElement('div'));
+  // ---------- Yerleşim (px ile, eski Safari için) ----------
+  var bgCells = [];
+  for (var i = 0; i < SIZE * SIZE; i++) {
+    var cell = document.createElement('div');
+    cell.className = 'cell';
+    gridEl.appendChild(cell);
+    bgCells.push(cell);
+  }
 
-  const emptyGrid = () => Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
-  const makeTile = (value, r, c, flag = null) => ({ id: nextId++, value, r, c, flag });
+  function setTransform(el, x, y) {
+    var v = 'translate(' + x + 'px,' + y + 'px)';
+    el.style.webkitTransform = v;
+    el.style.transform = v;
+  }
+
+  function posX(c) { return geo.gap + c * (geo.cell + geo.gap); }
+
+  function fontFor(value) {
+    var d = String(value).length;
+    var f = d <= 2 ? 0.42 : d === 3 ? 0.34 : d === 4 ? 0.27 : 0.22;
+    return Math.round(geo.cell * f) + 'px';
+  }
+
+  function layout() {
+    var w = Math.min(window.innerWidth * 0.92, 460);
+    var hLimit = window.innerHeight - 175;
+    if (hLimit > 240) w = Math.min(w, hLimit);
+    var size = Math.floor(w);
+    geo.gap = Math.max(5, Math.round(size * 0.03));
+    geo.cell = (size - geo.gap * 5) / SIZE;
+
+    appEl.style.width = size + 'px';
+    boardEl.style.width = size + 'px';
+    boardEl.style.height = size + 'px';
+
+    for (var k = 0; k < bgCells.length; k++) {
+      var cEl = bgCells[k];
+      cEl.style.width = geo.cell + 'px';
+      cEl.style.height = geo.cell + 'px';
+      setTransform(cEl, posX(k % SIZE), posX(Math.floor(k / SIZE)));
+    }
+
+    for (var id in els) {
+      if (!els.hasOwnProperty(id)) continue;
+      var el = els[id];
+      el.style.width = geo.cell + 'px';
+      el.style.height = geo.cell + 'px';
+      el.firstChild.style.fontSize = fontFor(el.getAttribute('data-n'));
+      setTransform(el, posX(+el.getAttribute('data-c')), posX(+el.getAttribute('data-r')));
+    }
+  }
+
+  // ---------- Oyun mantığı ----------
+  function emptyGrid() {
+    var g = [];
+    for (var r = 0; r < SIZE; r++) {
+      g.push([]);
+      for (var c = 0; c < SIZE; c++) g[r].push(null);
+    }
+    return g;
+  }
+
+  function makeTile(value, r, c, flag) {
+    return { id: nextId++, value: value, r: r, c: c, flag: flag || null };
+  }
 
   function emptyCells() {
-    const out = [];
-    for (let r = 0; r < SIZE; r++)
-      for (let c = 0; c < SIZE; c++)
+    var out = [];
+    for (var r = 0; r < SIZE; r++)
+      for (var c = 0; c < SIZE; c++)
         if (!grid[r][c]) out.push([r, c]);
     return out;
   }
 
   function addRandom() {
-    const cells = emptyCells();
+    var cells = emptyCells();
     if (!cells.length) return;
-    const [r, c] = cells[Math.floor(Math.random() * cells.length)];
-    grid[r][c] = makeTile(Math.random() < 0.9 ? 2 : 4, r, c, 'new');
+    var p = cells[Math.floor(Math.random() * cells.length)];
+    grid[p[0]][p[1]] = makeTile(Math.random() < 0.9 ? 2 : 4, p[0], p[1], 'new');
   }
 
   function clearTiles() {
     tilesEl.innerHTML = '';
-    els.clear();
+    els = {};
   }
 
   function newGame() {
@@ -66,14 +132,14 @@
     addRandom();
     addRandom();
     hideOverlay();
-    render();
+    render([]);
     save();
   }
 
-  // Bir satır/sütundaki hücreleri, hareket yönünün kenarından başlayarak sıralar
+  // Bir satır/sütunun hücreleri, hareket yönündeki kenardan başlayarak
   function lineCells(dir, i) {
-    const cells = [];
-    for (let k = 0; k < SIZE; k++) {
+    var cells = [];
+    for (var k = 0; k < SIZE; k++) {
       if (dir === 'left') cells.push([i, k]);
       else if (dir === 'right') cells.push([i, SIZE - 1 - k]);
       else if (dir === 'up') cells.push([k, i]);
@@ -83,19 +149,19 @@
   }
 
   function snapshot() {
-    return {
-      cells: grid.map((row) => row.map((t) => (t ? t.value : 0))),
-      score,
-      won,
-      keepPlaying,
-    };
+    var cells = [];
+    for (var r = 0; r < SIZE; r++) {
+      cells.push([]);
+      for (var c = 0; c < SIZE; c++) cells[r].push(grid[r][c] ? grid[r][c].value : 0);
+    }
+    return { cells: cells, score: score, won: won, keepPlaying: keepPlaying };
   }
 
   function loadSnapshot(s) {
     grid = emptyGrid();
-    s.cells.forEach((row, r) =>
-      row.forEach((v, c) => { if (v) grid[r][c] = makeTile(v, r, c); })
-    );
+    for (var r = 0; r < SIZE; r++)
+      for (var c = 0; c < SIZE; c++)
+        if (s.cells[r] && s.cells[r][c]) grid[r][c] = makeTile(s.cells[r][c], r, c);
     score = s.score || 0;
     won = !!s.won;
     keepPlaying = !!s.keepPlaying;
@@ -104,28 +170,35 @@
   function move(dir) {
     if (over || (won && !keepPlaying)) return;
 
-    const before = snapshot();
-    let moved = false;
-    let gained = 0;
-    let reached2048 = false;
-    const removed = [];
+    var before = snapshot();
+    var moved = false;
+    var gained = 0;
+    var reached2048 = false;
+    var removed = [];
 
-    for (let i = 0; i < SIZE; i++) {
-      const cells = lineCells(dir, i);
-      const tiles = cells.map(([r, c]) => grid[r][c]).filter(Boolean);
-
-      // Birleşmeleri hesapla (her taş bir hamlede yalnızca bir kez birleşir)
-      const result = [];
-      for (const t of tiles) {
-        const last = result[result.length - 1];
-        if (last && !last.other && last.tile.value === t.value) last.other = t;
-        else result.push({ tile: t, other: null });
+    for (var i = 0; i < SIZE; i++) {
+      var cells = lineCells(dir, i);
+      var tiles = [];
+      var k, r, c;
+      for (k = 0; k < SIZE; k++) {
+        var t = grid[cells[k][0]][cells[k][1]];
+        if (t) tiles.push(t);
       }
 
-      cells.forEach(([r, c]) => { grid[r][c] = null; });
+      // Birleşmeler (her taş bir hamlede yalnızca bir kez birleşir)
+      var result = [];
+      for (k = 0; k < tiles.length; k++) {
+        var last = result[result.length - 1];
+        if (last && !last.other && last.tile.value === tiles[k].value) last.other = tiles[k];
+        else result.push({ tile: tiles[k], other: null });
+      }
 
-      result.forEach((e, k) => {
-        const [r, c] = cells[k];
+      for (k = 0; k < SIZE; k++) grid[cells[k][0]][cells[k][1]] = null;
+
+      for (k = 0; k < result.length; k++) {
+        var e = result[k];
+        r = cells[k][0];
+        c = cells[k][1];
         if (e.tile.r !== r || e.tile.c !== c) moved = true;
         e.tile.r = r;
         e.tile.c = c;
@@ -136,14 +209,14 @@
           e.other.r = r;
           e.other.c = c;
           removed.push(e.tile, e.other);
-          const v = e.tile.value * 2;
+          var v = e.tile.value * 2;
           grid[r][c] = makeTile(v, r, c, 'merged');
           gained += v;
           if (v === 2048) reached2048 = true;
         } else {
           grid[r][c] = e.tile;
         }
-      });
+      }
     }
 
     if (!moved) return;
@@ -158,18 +231,18 @@
 
     if (reached2048 && !won) {
       won = true;
-      setTimeout(() => showOverlay('win'), 250);
+      setTimeout(function () { showOverlay('win'); }, 250);
     } else if (!canMove()) {
       over = true;
-      setTimeout(() => showOverlay('lose'), 300);
+      setTimeout(function () { showOverlay('lose'); }, 300);
     }
     save();
   }
 
   function canMove() {
-    for (let r = 0; r < SIZE; r++) {
-      for (let c = 0; c < SIZE; c++) {
-        const t = grid[r][c];
+    for (var r = 0; r < SIZE; r++) {
+      for (var c = 0; c < SIZE; c++) {
+        var t = grid[r][c];
         if (!t) return true;
         if (c < SIZE - 1 && grid[r][c + 1] && grid[r][c + 1].value === t.value) return true;
         if (r < SIZE - 1 && grid[r + 1][c] && grid[r + 1][c].value === t.value) return true;
@@ -178,69 +251,81 @@
     return false;
   }
 
-  function render(removed = []) {
-    for (let r = 0; r < SIZE; r++) {
-      for (let c = 0; c < SIZE; c++) {
-        const t = grid[r][c];
+  function placeTile(el, t) {
+    el.setAttribute('data-r', t.r);
+    el.setAttribute('data-c', t.c);
+    setTransform(el, posX(t.c), posX(t.r));
+  }
+
+  function createTileEl(t) {
+    var el = document.createElement('div');
+    el.className = 'tile' + (t.flag ? ' ' + t.flag : '');
+    el.setAttribute('data-v', t.value > 2048 ? 'super' : String(t.value));
+    el.setAttribute('data-n', t.value);
+    el.style.width = geo.cell + 'px';
+    el.style.height = geo.cell + 'px';
+    var inner = document.createElement('div');
+    inner.className = 'tile-inner';
+    inner.style.fontSize = fontFor(t.value);
+    inner.appendChild(document.createTextNode(String(t.value)));
+    el.appendChild(inner);
+    placeTile(el, t);
+    tilesEl.appendChild(el);
+    els[t.id] = el;
+  }
+
+  function render(removed) {
+    for (var r = 0; r < SIZE; r++) {
+      for (var c = 0; c < SIZE; c++) {
+        var t = grid[r][c];
         if (!t) continue;
-        let el = els.get(t.id);
-        if (!el) {
-          el = document.createElement('div');
-          el.className = 'tile' + (t.flag ? ' ' + t.flag : '');
-          el.dataset.v = t.value > 2048 ? 'super' : String(t.value);
-          const digits = String(t.value).length;
-          if (digits >= 3) el.classList.add('d' + Math.min(digits, 5));
-          const inner = document.createElement('div');
-          inner.className = 'tile-inner';
-          inner.textContent = t.value;
-          el.appendChild(inner);
-          el.style.setProperty('--r', t.r);
-          el.style.setProperty('--c', t.c);
-          tilesEl.appendChild(el);
-          els.set(t.id, el);
-        } else {
-          el.style.setProperty('--r', t.r);
-          el.style.setProperty('--c', t.c);
-        }
+        if (els[t.id]) placeTile(els[t.id], t);
+        else createTileEl(t);
       }
     }
 
     // Birleşen eski taşlar hedefe kayıp sonra silinir
-    for (const t of removed) {
-      const el = els.get(t.id);
+    for (var k = 0; k < removed.length; k++) {
+      var old = removed[k];
+      var el = els[old.id];
       if (!el) continue;
-      el.classList.add('gone');
-      el.style.setProperty('--r', t.r);
-      el.style.setProperty('--c', t.c);
-      els.delete(t.id);
-      setTimeout(() => el.remove(), 120);
+      el.className += ' gone';
+      placeTile(el, old);
+      delete els[old.id];
+      scheduleRemove(el);
     }
 
-    scoreEl.textContent = score;
+    scoreEl.innerHTML = score;
     if (score > best) {
       best = score;
       store.set(BEST_KEY, String(best));
     }
-    bestEl.textContent = best;
+    bestEl.innerHTML = best;
     undoBtn.disabled = history.length === 0;
   }
 
+  function scheduleRemove(el) {
+    setTimeout(function () {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 130);
+  }
+
   function showGain(v) {
-    addEl.textContent = '+' + v;
-    addEl.classList.remove('show');
+    addEl.innerHTML = '+' + v;
+    addEl.className = 'score-add';
     void addEl.offsetWidth; // animasyonu yeniden başlat
-    addEl.classList.add('show');
+    addEl.className = 'score-add show';
   }
 
   function showOverlay(type) {
     overlay.className = 'overlay ' + type;
-    overlayTitle.textContent = type === 'win' ? 'Kazandın! 🎉' : 'Oyun Bitti';
-    continueBtn.hidden = type !== 'win';
-    overlay.hidden = false;
+    overlayTitle.innerHTML = type === 'win' ? 'Kazandın! 🎉' : 'Oyun Bitti';
+    continueBtn.style.display = type === 'win' ? '' : 'none';
+    overlay.style.display = '';
   }
 
   function hideOverlay() {
-    overlay.hidden = true;
+    overlay.style.display = 'none';
   }
 
   function undo() {
@@ -249,89 +334,116 @@
     over = false;
     hideOverlay();
     clearTiles();
-    render();
+    render([]);
     save();
   }
 
   function save() {
-    store.set(STATE_KEY, JSON.stringify({ ...snapshot(), over, history }));
+    var s = snapshot();
+    s.over = over;
+    s.history = history;
+    store.set(STATE_KEY, JSON.stringify(s));
   }
 
   function loadState() {
-    const raw = store.get(STATE_KEY);
+    var raw = store.get(STATE_KEY);
     if (!raw) return false;
     try {
-      const data = JSON.parse(raw);
-      if (!Array.isArray(data.cells) || data.cells.length !== SIZE) return false;
+      var data = JSON.parse(raw);
+      if (!data || !data.cells || data.cells.length !== SIZE) return false;
       loadSnapshot(data);
-      history = Array.isArray(data.history) ? data.history.slice(-MAX_UNDO) : [];
-      over = !!data.over;
-      if (!emptyCells().length && !canMove()) over = true;
       if (emptyCells().length === SIZE * SIZE) return false;
+      history = (data.history && data.history.slice) ? data.history.slice(-MAX_UNDO) : [];
+      over = !!data.over || !canMove();
       return true;
-    } catch {
+    } catch (e) {
       return false;
     }
   }
 
   // ---------- Kontroller ----------
-  const KEYS = {
+  var KEY_DIRS = {
     ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    Up: 'up', Down: 'down', Left: 'left', Right: 'right',
     w: 'up', s: 'down', a: 'left', d: 'right',
-    W: 'up', S: 'down', A: 'left', D: 'right',
+    W: 'up', S: 'down', A: 'left', D: 'right'
   };
+  var KEYCODE_DIRS = { 38: 'up', 40: 'down', 37: 'left', 39: 'right', 87: 'up', 83: 'down', 65: 'left', 68: 'right' };
 
-  document.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+  document.addEventListener('keydown', function (e) {
+    var key = e.key || '';
+    var code = e.keyCode || e.which;
+    if ((e.ctrlKey || e.metaKey) && (key.toLowerCase() === 'z' || code === 90)) {
       e.preventDefault();
       undo();
       return;
     }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (e.key === 'u' || e.key === 'U') { undo(); return; }
-    const dir = KEYS[e.key];
+    if (key === 'u' || key === 'U' || code === 85) { undo(); return; }
+    var dir = KEY_DIRS[key] || KEYCODE_DIRS[code];
     if (dir) {
       e.preventDefault();
       move(dir);
     }
   });
 
-  // Mobil kaydırma
-  let touchStart = null;
-  boardEl.addEventListener('touchstart', (e) => {
+  // Dokunmatik kaydırma
+  var touchStart = null;
+  boardEl.addEventListener('touchstart', function (e) {
     if (e.touches.length !== 1) { touchStart = null; return; }
     touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-  }, { passive: true });
+  }, false);
 
-  boardEl.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+  boardEl.addEventListener('touchmove', function (e) {
+    e.preventDefault(); // sayfanın kaymasını engelle
+  }, false);
 
-  boardEl.addEventListener('touchend', (e) => {
+  boardEl.addEventListener('touchend', function (e) {
     if (!touchStart) return;
-    const t = e.changedTouches[0];
-    const dx = t.clientX - touchStart.x;
-    const dy = t.clientY - touchStart.y;
+    var t = e.changedTouches[0];
+    var dx = t.clientX - touchStart.x;
+    var dy = t.clientY - touchStart.y;
     touchStart = null;
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 24) return;
     if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 'right' : 'left');
     else move(dy > 0 ? 'down' : 'up');
-  });
+  }, false);
 
-  $('new').addEventListener('click', newGame);
-  $('retry').addEventListener('click', newGame);
-  undoBtn.addEventListener('click', undo);
-  continueBtn.addEventListener('click', () => {
+  // Ana ekran uygulaması olarak açıldığında sayfanın sağa sola kaymasını engelle
+  document.addEventListener('touchmove', function (e) {
+    if (window.navigator.standalone) e.preventDefault();
+  }, false);
+
+  $('new').addEventListener('click', newGame, false);
+  $('retry').addEventListener('click', newGame, false);
+  undoBtn.addEventListener('click', undo, false);
+  continueBtn.addEventListener('click', function () {
     keepPlaying = true;
     hideOverlay();
     save();
-  });
+  }, false);
+
+  var resizeTimer = null;
+  function onResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(layout, 100);
+  }
+  window.addEventListener('resize', onResize, false);
+  window.addEventListener('orientationchange', onResize, false);
 
   // ---------- Başlat ----------
+  layout();
   best = parseInt(store.get(BEST_KEY), 10) || 0;
   if (loadState()) {
-    render();
+    render([]);
     if (over) showOverlay('lose');
     else if (won && !keepPlaying) showOverlay('win');
   } else {
     newGame();
+  }
+
+  // Modern tarayıcılarda çevrimdışı çalışma (iOS 9 bunun yerine offline.appcache kullanır)
+  if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* yoksay */ });
   }
 })();

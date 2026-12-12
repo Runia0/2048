@@ -1,0 +1,11 @@
+CACHE MANIFEST
+# 2048 — v2 (dosyaları değiştirince bu satırdaki sürümü artır)
+
+CACHE:
+index.html
+style.css
+script.js
+icon-180.png
+
+NETWORK:
+*

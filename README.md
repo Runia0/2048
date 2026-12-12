@@ -12,6 +12,8 @@ Kareleri kaydır, aynı sayıları birleştir ve **2048** taşına ulaş!
 - En iyi skor ve oyun durumu tarayıcıda saklanır (sayfayı yenileyince kaldığın yerden devam)
 - 2048'e ulaşınca "Devam Et" ile oynamaya devam edebilme
 - Mobil uyumlu, karanlık tema
+- **Eski cihaz desteği:** ES5 + eski CSS ile yazıldı, iOS 9 (iPhone 4S) üzerinde de çalışır
+- **İnternetsiz oynama:** ana ekrana eklendikten sonra çevrimdışı açılır (iOS 9 için AppCache, yeni tarayıcılar için service worker)
 - Hiçbir kütüphane veya derleme adımı yok
 
 ## Nasıl oynanır
@@ -31,6 +33,12 @@ git clone https://github.com/Runia0/2048.git
 cd 2048
 ```
 
+## iPhone'a uygulama gibi kurma (internetsiz)
+
+1. Safari'de oyunun adresini **internet varken** bir kez aç.
+2. Paylaş butonuna dokunup **Ana Ekrana Ekle**'yi seç.
+3. Artık ana ekrandaki 2048 simgesiyle internetsiz oynayabilirsin.
+
 ## GitHub Pages ile yayınlama
 
 1. Depoda **Settings → Pages** bölümüne git.
@@ -44,6 +52,10 @@ cd 2048
 ├── index.html   # Sayfa yapısı
 ├── style.css    # Görünüm ve animasyonlar
 ├── script.js    # Oyun mantığı ve kontroller
+├── offline.appcache        # iOS 9 çevrimdışı önbellek
+├── sw.js                   # Modern tarayıcı çevrimdışı önbellek
+├── manifest.webmanifest    # Uygulama bilgileri
+├── icon-*.png              # Ana ekran simgeleri
 └── LICENSE
 ```
 
