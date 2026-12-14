@@ -1,5 +1,5 @@
 // Modern tarayıcılar için çevrimdışı önbellek
-var CACHE = '2048-v2';
+var CACHE = '2048-v3';
 var FILES = ['./', 'index.html', 'style.css', 'script.js', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'manifest.webmanifest'];
 
 self.addEventListener('install', function (e) {
